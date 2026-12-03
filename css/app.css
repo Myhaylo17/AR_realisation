@@ -1,0 +1,1715 @@
+/* Alpine Editorial Design System · Карпатський маршрут WebAR
+   Палітра: #0B1914 / #132A22 / #1F4E3D · Акцент #E9B44C · Текст #F4F6F4
+   Усі UI- та POI-анімації працюють виключно через GPU-властивості (transform, opacity). */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/inter-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  src: url("../assets/fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+2190-2193, U+2212;
+}
+
+:root {
+  --bg-deep: #0B1914;
+  --bg-pine: #132A22;
+  --bg-fir: #1F4E3D;
+  --amber: #E9B44C;
+  --amber-bright: #F4C76B;
+  --amber-ink: #161104;
+  --ink: #F4F6F4;
+  --ink-muted: #C6D4CD;
+  --surface: rgba(11, 25, 20, 0.92);
+  --surface-strong: rgba(10, 23, 18, 0.96);
+  --surface-card: rgba(21, 47, 38, 0.72);
+  --border: rgba(233, 180, 76, 0.32);
+  --border-soft: rgba(244, 246, 244, 0.14);
+  --shadow: 0 14px 36px rgba(0, 0, 0, 0.50);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  background: var(--bg-deep);
+  height: 100%;
+  overscroll-behavior: none;
+}
+
+body {
+  margin: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+  position: relative;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: var(--ink);
+  background: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: none;
+}
+
+button, a {
+  font-family: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+.a-enter-vr, .a-enter-ar, .a-orientation-modal {
+  display: none !important;
+}
+
+a-scene {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+}
+
+/* Одноразовий канвас-фон для режиму 360° (жодного живого filter:blur на <video>) */
+#studioBg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.55s ease;
+}
+body.studio #studioBg {
+  opacity: 1;
+}
+
+/* Атмосферне тонування — легкі alpha-шари з opacity без mix-blend-mode */
+#grade {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.g-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.g-dusk {
+  background: linear-gradient(180deg, rgba(255, 146, 72, 0.16) 0%, rgba(42, 24, 38, 0.22) 100%);
+}
+.g-night {
+  background: radial-gradient(circle at 50% 35%, rgba(28, 46, 98, 0.18) 0%, rgba(6, 12, 28, 0.46) 100%);
+}
+.g-snow {
+  background: linear-gradient(180deg, rgba(220, 235, 255, 0.16) 0%, rgba(180, 205, 235, 0.08) 100%);
+}
+
+#vig {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  opacity: 0.45;
+  transition: opacity 0.6s ease;
+  background: radial-gradient(ellipse at 50% 46%, rgba(0, 0, 0, 0) 34%, rgba(5, 14, 11, 0.62) 100%);
+}
+body.studio #vig {
+  opacity: 0.88;
+}
+
+/* Поверхня жестів */
+#touch {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+body.pre-flight #topBar,
+body.pre-flight #dock,
+body.pre-flight #scan,
+body.pre-flight #hs,
+body.pre-flight #arModeWrap {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hide {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+.is-collapsed {
+  display: none !important;
+}
+
+/* Ховаємо підказку жестів, коли відкрито будь-яку картку або бокове меню */
+body.overlay-open #coach {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+/* ---- Верхній HUD (чіткий статус + Звук + Фото + велика зрозуміла кнопка «Меню») ---- */
+.hud-top {
+  position: fixed;
+  top: calc(var(--sat) + 10px);
+  left: calc(var(--sal) + 12px);
+  right: calc(var(--sar) + 12px);
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.status-chip {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 46px;
+  max-width: calc(100% - 208px);
+  padding: 8px 15px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+#stateTxt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dot {
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--amber);
+  animation: pulseDot 1.4s ease-in-out infinite;
+}
+.status-chip.found .dot {
+  background: #5FD38D;
+  animation: none;
+}
+.status-chip.lost .dot {
+  background: #EB8268;
+}
+@keyframes pulseDot {
+  0%, 100% { transform: scale3d(0.78, 0.78, 1); opacity: 0.62; }
+  50% { transform: scale3d(1.16, 1.16, 1); opacity: 1; }
+}
+
+.top-actions {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.icon-btn {
+  width: 46px;
+  height: 46px;
+  min-width: 46px;
+  min-height: 46px;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid var(--border-soft);
+  background: var(--surface);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.14s ease, opacity 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+.icon-btn svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.icon-btn:active {
+  transform: scale3d(0.93, 0.93, 1);
+}
+.icon-btn.on {
+  background: rgba(233, 180, 76, 0.22);
+  color: var(--amber-bright);
+  border-color: var(--amber);
+}
+
+/* Велика помітна кнопка відкриття бокового меню */
+.menu-trigger-btn {
+  min-height: 46px;
+  min-width: 92px;
+  padding: 0 15px;
+  border-radius: 999px;
+  border: 1px solid var(--amber);
+  background: var(--surface-strong);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.menu-trigger-btn svg {
+  width: 20px;
+  height: 20px;
+  stroke: var(--amber);
+  fill: none;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+}
+.menu-trigger-btn:active {
+  transform: scale3d(0.95, 0.95, 1);
+}
+.menu-trigger-btn.on {
+  background: var(--amber);
+  color: var(--amber-ink);
+}
+.menu-trigger-btn.on svg {
+  stroke: var(--amber-ink);
+}
+
+/* Сегментований перемикач жестів у AR */
+.ar-mode-wrap {
+  position: fixed;
+  top: calc(var(--sat) + 64px);
+  left: calc(var(--sal) + 12px);
+  z-index: 23;
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.seg-btn {
+  min-width: 74px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.seg-btn.on {
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-weight: 700;
+}
+
+/* ---- Скан-рамка Viewfinder (пропорція A5 1 : 1.4185, нульовий layout thrashing) ---- */
+#scan {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: calc(var(--sat) + 68px) 20px calc(var(--sab) + 100px);
+  transition: opacity 0.35s ease;
+}
+body.insp #scan {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+#frame {
+  width: min(60vw, 270px);
+  max-height: 45dvh;
+  aspect-ratio: 1 / 1.4185;
+  position: relative;
+}
+#frame i {
+  position: absolute;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--amber);
+  border-radius: 8px;
+  animation: cornerBreathe 2s ease-in-out infinite;
+}
+#frame i:nth-child(1) { left: 0; top: 0; border-right: 0; border-bottom: 0; }
+#frame i:nth-child(2) { right: 0; top: 0; border-left: 0; border-bottom: 0; }
+#frame i:nth-child(3) { left: 0; bottom: 0; border-right: 0; border-top: 0; }
+#frame i:nth-child(4) { right: 0; bottom: 0; border-left: 0; border-top: 0; }
+
+@keyframes cornerBreathe {
+  0%, 100% { opacity: 0.58; transform: scale3d(0.96, 0.96, 1); }
+  50% { opacity: 1; transform: scale3d(1, 1, 1); }
+}
+
+#scanLaser {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  animation: laserSweep 2.4s ease-in-out infinite;
+}
+#scanLaser::before {
+  content: "";
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, var(--amber-bright), transparent);
+  box-shadow: 0 0 12px rgba(233, 180, 76, 0.65);
+}
+@keyframes laserSweep {
+  0% { transform: translate3d(0, 7%, 0); opacity: 0; }
+  15% { opacity: 0.95; }
+  85% { opacity: 0.95; }
+  100% { transform: translate3d(0, 92%, 0); opacity: 0; }
+}
+
+#scanTxt {
+  margin: 0;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(11, 25, 20, 0.88);
+  border: 1px solid var(--border-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: center;
+}
+
+.scan-assist {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: 316px;
+  padding: 12px 15px;
+  border-radius: 18px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  text-align: center;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+.scan-assist span {
+  font-size: 13px;
+  line-height: 1.38;
+  color: var(--ink-muted);
+}
+.btn-assist {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  border: 1px solid var(--amber);
+  background: rgba(233, 180, 76, 0.20);
+  color: var(--amber-bright);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* ---- Картографічні точки інтересу на горі (44x44 px зона + зрозумілі підписи знизу) ---- */
+#hs {
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.hs {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  cursor: pointer;
+  opacity: 0;
+  will-change: transform, opacity;
+  transform: translate3d(-120px, -120px, 0);
+  transition: opacity 0.28s ease;
+}
+.hs.show {
+  opacity: 1;
+  pointer-events: auto;
+}
+.hs-core {
+  position: relative;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font: 800 13.5px/30px "Inter", system-ui, sans-serif;
+  text-align: center;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+.hs-core::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 2px solid var(--amber);
+  animation: poiPing 2.1s ease-out infinite;
+}
+.hs.sel .hs-core {
+  background: var(--ink);
+  transform: scale3d(1.16, 1.16, 1);
+}
+.hs.sel .hs-core::after {
+  border-color: var(--ink);
+}
+.hs-lbl {
+  position: absolute;
+  top: 39px;
+  left: 50%;
+  transform: translate3d(-50%, 0, 0);
+  white-space: nowrap;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(10, 23, 18, 0.90);
+  border: 1px solid rgba(233, 180, 76, 0.35);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+body.labels-on .hs.show .hs-lbl,
+.hs.sel .hs-lbl {
+  opacity: 1;
+}
+.hs.sel .hs-lbl {
+  background: var(--ink);
+  color: var(--amber-ink);
+  border-color: var(--ink);
+}
+
+@keyframes poiPing {
+  0% { transform: scale3d(0.78, 0.78, 1); opacity: 0.85; }
+  100% { transform: scale3d(1.55, 1.55, 1); opacity: 0; }
+}
+
+/* ---- Сповіщення та підказки ---- */
+.toast-wrap {
+  position: fixed;
+  top: calc(var(--sat) + 66px);
+  left: 16px;
+  right: 16px;
+  z-index: 39;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+.toast-wrap.hide {
+  transform: translate3d(0, -8px, 0);
+}
+.toast-pill {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.coach-wrap {
+  position: fixed;
+  bottom: calc(var(--sab) + 88px);
+  left: 16px;
+  right: 16px;
+  z-index: 21;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+.coach-wrap.hide {
+  transform: translate3d(0, 8px, 0);
+}
+.coach-pill {
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  text-align: center;
+}
+
+/* ---- Нижній комфортний док (5 зрозумілих дій, >= 44x44 px) ---- */
+.hud-dock {
+  position: fixed;
+  left: calc(var(--sal) + 8px);
+  right: calc(var(--sar) + 8px);
+  bottom: calc(var(--sab) + 10px);
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.dock-tools {
+  pointer-events: auto;
+  width: min(100%, 440px);
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
+  padding: 6px;
+  border-radius: 24px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.tb {
+  min-width: 44px;
+  min-height: 54px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 18px;
+  background: transparent;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  position: relative;
+  transition: transform 0.14s ease, opacity 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.tb svg {
+  width: 23px;
+  height: 23px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tb:active:not([disabled]) {
+  transform: scale3d(0.93, 0.93, 1);
+}
+.tb[disabled] {
+  opacity: 0.38;
+  cursor: default;
+}
+.tb.on {
+  background: rgba(233, 180, 76, 0.20);
+  color: var(--amber-bright);
+}
+.tb-mode {
+  background: rgba(31, 78, 61, 0.55);
+  border: 1px solid rgba(233, 180, 76, 0.25);
+}
+.tb-mode.on {
+  background: var(--amber);
+  color: var(--amber-ink);
+  border-color: var(--amber);
+  font-weight: 700;
+}
+.tb-muted {
+  color: var(--ink-muted);
+  opacity: 0.72;
+}
+.tb-muted.dirty {
+  color: var(--amber-bright);
+  opacity: 1;
+}
+.tb-muted.dirty::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--amber);
+}
+
+/* ---- Спливаючий pill-перемикач погоди над доком ---- */
+.atm-pop {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(var(--sab) + 86px);
+  z-index: 27;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  width: fit-content;
+  max-width: calc(100vw - 20px);
+  margin: 0 auto;
+  padding: 6px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  pointer-events: auto;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+.atm-pop.hide {
+  transform: translate3d(0, 10px, 0);
+}
+.atm-pill {
+  min-width: 74px;
+  min-height: 46px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.2s ease, color 0.2s ease;
+}
+.atm-pill svg {
+  width: 18px;
+  height: 18px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.atm-pill.on {
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-weight: 700;
+}
+
+/* ---- ПОВНОЦІННЕ ЗРУЧНЕ БОКОВЕ МЕНЮ (Right Side Drawer) ---- */
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 36;
+  background: rgba(4, 10, 8, 0.58);
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.28s ease;
+}
+
+.side-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(92vw, 390px);
+  height: 100vh;
+  height: 100dvh;
+  z-index: 38;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #11261E 0%, #0A1712 100%);
+  border-left: 1px solid var(--border);
+  box-shadow: -18px 0 50px rgba(0, 0, 0, 0.65);
+  pointer-events: auto;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+  transition: transform 0.30s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease;
+}
+.side-drawer.hide {
+  transform: translate3d(104%, 0, 0);
+}
+
+.drawer-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: calc(var(--sat) + 16px) 20px 14px;
+  border-bottom: 1px solid rgba(244, 246, 244, 0.10);
+  background: rgba(11, 25, 20, 0.94);
+}
+.drawer-title-wrap h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.drawer-close-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--border-soft);
+  background: rgba(244, 246, 244, 0.08);
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.drawer-close-btn:active {
+  transform: scale3d(0.95, 0.95, 1);
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 16px 20px calc(var(--sab) + 26px);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(233, 180, 76, 0.35) transparent;
+}
+.drawer-body::-webkit-scrollbar {
+  width: 5px;
+}
+.drawer-body::-webkit-scrollbar-thumb {
+  background: rgba(233, 180, 76, 0.32);
+  border-radius: 999px;
+}
+
+.drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sec-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sec-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
+}
+
+/* 1. Картки вибору режиму в боковому меню */
+.mode-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.mode-card {
+  min-height: 82px;
+  padding: 12px;
+  border-radius: 18px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-card);
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.mode-card svg {
+  width: 24px;
+  height: 24px;
+  stroke: var(--amber);
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin-bottom: 2px;
+}
+.mode-card b {
+  font-size: 14.5px;
+  font-weight: 700;
+}
+.mode-card span {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+.mode-card.on {
+  background: rgba(233, 180, 76, 0.18);
+  border-color: var(--amber);
+  box-shadow: inset 0 0 0 1px rgba(233, 180, 76, 0.35);
+}
+.mode-card.on b {
+  color: var(--amber-bright);
+}
+
+/* 2. Сітка погоди 2x2 у боковому меню */
+.drawer-atm-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 9px;
+}
+.atm-card {
+  min-height: 60px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-card);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+.atm-card svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  stroke: var(--amber);
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.atm-card b {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+}
+.atm-card span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+.atm-card.on {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--amber-ink);
+}
+.atm-card.on svg {
+  stroke: var(--amber-ink);
+}
+.atm-card.on span {
+  color: rgba(22, 17, 4, 0.78);
+}
+
+/* 3. Великі тактильні картки-перемикачі */
+.toggle-card {
+  width: 100%;
+  min-height: 62px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-card);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.2s ease, background-color 0.2s ease;
+}
+.toggle-card:active {
+  transform: scale3d(0.985, 0.985, 1);
+}
+.toggle-card.on {
+  border-color: rgba(233, 180, 76, 0.45);
+  background: rgba(31, 78, 61, 0.55);
+}
+.tc-text b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 700;
+  margin-bottom: 2px;
+}
+.tc-text span {
+  display: block;
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--ink-muted);
+}
+.tc-pill {
+  flex: none;
+  min-width: 78px;
+  height: 34px;
+  padding: 3px 10px 3px 5px;
+  border-radius: 999px;
+  background: rgba(8, 18, 14, 0.78);
+  border: 1px solid var(--border-soft);
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tc-knob {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--ink-muted);
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+.tc-pill em {
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+}
+.toggle-card.on .tc-pill {
+  background: var(--amber);
+  border-color: var(--amber);
+}
+.toggle-card.on .tc-knob {
+  background: var(--amber-ink);
+  transform: translate3d(2px, 0, 0);
+}
+.toggle-card.on .tc-pill em {
+  color: var(--amber-ink);
+}
+
+/* 4. Якість графіки */
+.qual-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(233, 180, 76, 0.16);
+  color: var(--amber-bright);
+  font-size: 12px;
+  font-weight: 700;
+}
+.qual-seg {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.q-btn {
+  min-height: 46px;
+  min-width: 44px;
+  padding: 0 6px;
+  border-radius: 14px;
+  border: 1px solid var(--border-soft);
+  background: var(--surface-card);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.q-btn.on {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: var(--amber-ink);
+  font-weight: 800;
+}
+
+/* 5. Шпаргалка жестів та посилання на маркер */
+.gesture-guide {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gesture-guide li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(8, 19, 15, 0.62);
+  border: 1px solid rgba(244, 246, 244, 0.08);
+}
+.gg-ic {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  background: rgba(233, 180, 76, 0.16);
+  color: var(--amber-bright);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 34px;
+  text-align: center;
+}
+.gesture-guide b {
+  display: block;
+  font-size: 13.5px;
+  margin-bottom: 1px;
+}
+.gesture-guide span {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.marker-link-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 50px;
+  margin-top: 4px;
+  padding: 0 16px;
+  border-radius: 16px;
+  border: 1px solid var(--amber);
+  background: rgba(233, 180, 76, 0.14);
+  color: var(--amber-bright);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  text-align: center;
+}
+
+/* ---- Нижні картки: POI Card та Route Bottom Sheet ---- */
+.poi-card,
+.route-sheet {
+  position: fixed;
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 10px);
+  bottom: calc(var(--sab) + 84px);
+  z-index: 26;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.poi-card.hide,
+.route-sheet.hide {
+  transform: translate3d(0, 16px, 0);
+}
+
+.poi-card-in,
+.sheet-in {
+  pointer-events: auto;
+  touch-action: pan-y;
+  width: min(100%, 440px);
+  max-height: calc(100dvh - var(--sat) - var(--sab) - 154px);
+  overflow-y: auto;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--surface-strong);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.poi-head,
+.sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.poi-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font: 800 14px/32px "Inter", sans-serif;
+  text-align: center;
+  flex: none;
+}
+.poi-titles {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.poi-titles b {
+  font-size: 16.5px;
+  line-height: 1.2;
+}
+.poi-meta {
+  font-size: 12px;
+  color: var(--amber-bright);
+  font-weight: 600;
+}
+
+.card-close {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -4px -4px -4px 0;
+  border: 1px solid var(--border-soft);
+  border-radius: 50%;
+  background: rgba(244, 246, 244, 0.08);
+  color: var(--ink);
+  font-size: 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#cardTxt {
+  margin: 10px 0 12px;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ink);
+}
+
+.poi-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.nav-btn {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: rgba(233, 180, 76, 0.14);
+  color: var(--amber-bright);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.poi-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.poi-dots i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(244, 246, 244, 0.28);
+  transition: transform 0.22s ease, opacity 0.22s ease, background-color 0.22s ease;
+}
+.poi-dots i.on {
+  background: var(--amber);
+  transform: scale3d(1.38, 1.38, 1);
+}
+
+/* ---- Bottom Sheet «Деталі маршруту» + SVG профіль ---- */
+.eyebrow {
+  display: block;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  color: var(--amber);
+  margin-bottom: 2px;
+}
+.sheet-title-wrap h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 800;
+}
+.sheet-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-hike-toggle {
+  min-width: 92px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 0;
+  background: var(--amber);
+  color: var(--amber-ink);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.btn-hike-toggle.on {
+  background: rgba(233, 180, 76, 0.22);
+  color: var(--amber-bright);
+  border: 1px solid var(--amber);
+}
+
+.route-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 12px 0 10px;
+}
+
+/* Панель зі стрілочками покрокового руху по маршруту */
+.route-step-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 5px;
+  border-radius: 16px;
+  background: rgba(8, 19, 15, 0.72);
+  border: 1px solid var(--border);
+}
+.route-arr-btn {
+  min-width: 96px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(233, 180, 76, 0.16);
+  color: var(--amber-bright);
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.12s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.route-arr-btn:active {
+  transform: scale3d(0.95, 0.95, 1);
+  background: var(--amber);
+  color: var(--amber-ink);
+}
+.route-step-lbl {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.metric {
+  padding: 9px 10px;
+  border-radius: 14px;
+  background: rgba(31, 78, 61, 0.36);
+  border: 1px solid var(--border-soft);
+}
+.metric b {
+  display: block;
+  font-size: 15.5px;
+  color: var(--ink);
+}
+.metric span {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+}
+
+.prof-stage {
+  position: relative;
+  width: 100%;
+  height: 88px;
+  border-radius: 14px;
+  background: rgba(8, 19, 15, 0.76);
+  border: 1px solid var(--border-soft);
+  overflow: hidden;
+}
+.prof-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.prof-hiker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--amber);
+  border: 2px solid var(--ink);
+  box-shadow: 0 0 10px rgba(233, 180, 76, 0.9);
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
+  transform: translate3d(0, 0, 0);
+}
+.prof-readout {
+  margin: 8px 0 9px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--amber-bright);
+}
+
+/* Всі 5 точок маршруту розміщуються зручною сіткою без скорочень «...» */
+.prof-pois {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.prof-poi-btn:last-child {
+  grid-column: 1 / -1;
+}
+.prof-poi-btn {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 6px 11px;
+  border-radius: 13px;
+  border: 1px solid var(--border-soft);
+  background: rgba(19, 42, 34, 0.82);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.prof-poi-btn.active {
+  border-color: var(--amber);
+  background: rgba(233, 180, 76, 0.20);
+}
+.prof-poi-num {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 50%;
+  background: rgba(233, 180, 76, 0.25);
+  color: var(--amber-bright);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+.prof-poi-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.prof-poi-alt {
+  margin-left: auto;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* ---- Pre-Flight Splash (без зайвих порожніх дірок) ---- */
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(var(--sat) + 16px) 16px calc(var(--sab) + 16px);
+  background:
+    radial-gradient(circle at 50% 18%, rgba(31, 78, 61, 0.55) 0%, rgba(19, 42, 34, 0.88) 46%, #0B1914 100%);
+  overflow-y: auto;
+  touch-action: pan-y;
+  transition: opacity 0.42s ease, transform 0.42s ease;
+}
+.splash.hide {
+  transform: scale3d(1.02, 1.02, 1);
+}
+
+.splash-card {
+  width: min(100%, 420px);
+  padding: 26px 22px 18px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, rgba(19, 42, 34, 0.94) 0%, rgba(11, 25, 20, 0.97) 100%);
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  text-align: center;
+}
+
+.brand-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 96px;
+  height: 62px;
+  margin-bottom: 8px;
+}
+.brand-svg {
+  width: 100%;
+  height: 100%;
+}
+
+.splash-eyebrow {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  margin-bottom: 6px;
+}
+
+.splash-card h1 {
+  margin: 0 0 8px;
+  font-size: clamp(23px, 6vw, 28px);
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.splash-sub {
+  margin: 0 auto 14px;
+  max-width: 344px;
+  font-size: 14px;
+  line-height: 1.48;
+  color: var(--ink-muted);
+}
+
+.splash-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+.splash-badges span {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(31, 78, 61, 0.45);
+  border: 1px solid var(--border-soft);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.boot-prog {
+  margin: 0 0 18px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: rgba(8, 19, 15, 0.68);
+  border: 1px solid var(--border-soft);
+  text-align: left;
+}
+.prog-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(244, 246, 244, 0.12);
+  overflow: hidden;
+  margin-bottom: 7px;
+}
+.prog-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--bg-fir), var(--amber));
+  transform-origin: left center;
+  transform: scaleX(0.05);
+  will-change: transform;
+  transition: transform 0.22s ease-out;
+}
+.prog-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.prog-meta b {
+  color: var(--amber-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.cam-alert {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-radius: 15px;
+  background: rgba(145, 52, 38, 0.30);
+  border: 1px solid rgba(235, 130, 104, 0.58);
+  text-align: left;
+}
+.cam-alert b {
+  display: block;
+  font-size: 13.5px;
+  color: #FFD7CE;
+  margin-bottom: 4px;
+}
+.cam-alert p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.42;
+  color: var(--ink);
+}
+
+.splash-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cta-primary,
+.cta-secondary {
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.2s ease, background-color 0.2s ease;
+}
+.cta-primary svg,
+.cta-secondary svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.cta-primary {
+  border: 0;
+  background: var(--amber);
+  color: var(--amber-ink);
+  box-shadow: 0 8px 24px rgba(233, 180, 76, 0.28);
+}
+.cta-secondary {
+  border: 1px solid var(--border);
+  background: rgba(31, 78, 61, 0.46);
+  color: var(--ink);
+}
+.cta-primary:active,
+.cta-secondary:active {
+  transform: scale3d(0.97, 0.97, 1);
+}
+.cta-primary[disabled],
+.cta-secondary[disabled] {
+  opacity: 0.55;
+  cursor: wait;
+}
+
+.splash-marker-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 0 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--amber-bright);
+  text-decoration: none;
+}
+.splash-marker-link:hover {
+  text-decoration: underline;
+}
+
+/* ---- Debug Overlay (?debug=1) ---- */
+#dbg {
+  position: fixed;
+  left: calc(var(--sal) + 10px);
+  top: calc(var(--sat) + 118px);
+  z-index: 35;
+  margin: 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: rgba(5, 12, 9, 0.86);
+  border: 1px solid rgba(233, 180, 76, 0.3);
+  color: #DCECE4;
+  font: 11px/1.38 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: pre;
+  display: none;
+  pointer-events: none;
+}
+
+/* ---- На десктопі бокове меню не затемнює сцену занадто сильно ---- */
+@media (min-width: 960px) {
+  .drawer-scrim {
+    background: rgba(4, 10, 8, 0.28);
+  }
+  .side-drawer {
+    width: 400px;
+  }
+}
+
+/* ---- Адаптація для вузьких смартфонів (360x800) ---- */
+@media (max-width: 380px) {
+  .splash-card { padding: 20px 16px 14px; }
+  .status-chip { font-size: 12.5px; padding: 8px 11px; max-width: calc(100% - 190px); }
+  .menu-trigger-btn { min-width: 82px; padding: 0 12px; font-size: 13px; }
+  .tb { font-size: 10px; min-height: 50px; }
+  .atm-pill { min-width: 66px; padding: 0 9px; font-size: 12px; }
+  .prof-pois { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---- Повна підтримка prefers-reduced-motion та ручного перемикача ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.08s !important;
+  }
+}
+body.reduced-motion *,
+body.reduced-motion *::before,
+body.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.08s !important;
+}

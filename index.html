@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=5, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1914">
+  <meta name="description" content="Інтерактивна WebAR-діорама путівника «Карпатський маршрут»: доповнена реальність над обкладинкою та режим Огляду 360°.">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preload" href="./assets/fonts/inter-cyrillic.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./assets/fonts/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <title>Карпатський маршрут · WebAR Путівник</title>
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body class="pre-flight labels-on">
+  <!-- Pre-Flight Splash рендериться миттєво до завантаження 3D-бібліотек -->
+  <main id="splash" class="splash" aria-label="Вітальний екран Карпатського маршруту">
+    <div class="splash-card">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 120 74" class="brand-svg">
+          <circle cx="90" cy="19" r="8.5" fill="#E9B44C"/>
+          <path d="M10 58 L38 18 L54 39 L69 12 L106 58 Z" fill="#F4F6F4"/>
+          <path d="M38 18 L47 31 L39 34 L31 28 Z" fill="#C9D6CF"/>
+          <path d="M69 12 L81 29 L71 33 L62 24 Z" fill="#C9D6CF"/>
+          <line x1="10" y1="64" x2="106" y2="64" stroke="#E9B44C" stroke-width="2.6" stroke-linecap="round"/>
+          <line x1="22" y1="69" x2="94" y2="69" stroke="rgba(244,246,244,0.45)" stroke-width="1.4" stroke-linecap="round"/>
+        </svg>
+      </div>
+
+      <span class="splash-eyebrow">ІНТЕРАКТИВНИЙ ПУТІВНИК · WEBAR</span>
+      <h1>Карпатський маршрут</h1>
+      <p class="splash-sub" id="splashSub">Наведіть камеру на обкладинку путівника, щоб оживити 3D-рельєф гори, або досліджуйте інтерактивну мапу просто в браузері.</p>
+
+      <div class="splash-badges" aria-label="Параметри маршруту">
+        <span>Маршрут № 1</span>
+        <span>12 км</span>
+        <span>5 год</span>
+        <span>+640 м</span>
+      </div>
+
+      <!-- Чесний прогрес-бар завантаження моделі та запуску AR -->
+      <div id="bootProg" class="boot-prog" aria-live="polite">
+        <div class="prog-track">
+          <div class="prog-fill" id="progFill"></div>
+        </div>
+        <div class="prog-meta">
+          <span id="progStage">Підготовка 3D-діорами…</span>
+          <b id="progPct">0%</b>
+        </div>
+      </div>
+
+      <!-- Повідомлення про помилку камери / in-app браузера (не займає місця у схованoму стані) -->
+      <div id="camAlert" class="cam-alert is-collapsed" role="alert">
+        <b id="camAlertTitle">Не вдалося увімкнути камеру</b>
+        <p id="camAlertMsg">Дозвольте доступ до камери в налаштуваннях браузера або перейдіть у режим 360° без маркера.</p>
+      </div>
+
+      <div class="splash-actions">
+        <button type="button" class="cta-primary" id="btnStartAR">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3.2"/></svg>
+          <span id="btnStartARTxt">Запустити AR-камеру</span>
+        </button>
+        <button type="button" class="cta-secondary" id="btnStart360">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+          <span>Огляд 360° без маркера</span>
+        </button>
+      </div>
+
+      <a class="splash-marker-link" id="lnkMarker" href="./marker.html">Немає друкованої обкладинки? Відкрити маркер →</a>
+    </div>
+  </main>
+
+  <!-- Адаптивна якість і A-Frame/MindAR реєструють custom elements перед парсингом <a-scene> -->
+  <script src="./js/quality.js"></script>
+  <script src="./vendor/aframe.min.js"></script>
+  <script src="./vendor/mindar-image-aframe.prod.js"></script>
+
+  <!-- Одноразовий розмитий або студійний фон для «Огляду 360°» (замість живого CSS blur на <video>) -->
+  <canvas id="studioBg" aria-hidden="true"></canvas>
+
+  <!-- Легкі alpha-шари кольорової атмосфери (тільки opacity, без mix-blend-mode) -->
+  <div id="grade" aria-hidden="true">
+    <i class="g-layer g-dusk" id="gDusk"></i>
+    <i class="g-layer g-night" id="gNight"></i>
+    <i class="g-layer g-snow" id="gSnow"></i>
+  </div>
+  <div id="vig" aria-hidden="true"></div>
+
+  <!-- WebAR / 3D Сцена (контракт MindAR збережено: 1 од. = ширина обкладинки 1080 px, near = 10) -->
+  <a-scene id="scene"
+           mindar-image="imageTargetSrc: ./assets/targets.mind; maxTrack: 1; uiLoading: no; uiScanning: no; uiError: no; autoStart: false; filterMinCF: 0.0008; filterBeta: 0.04; missTolerance: 12; warmupTolerance: 4;"
+           renderer="colorManagement: true; alpha: true; antialias: false"
+           vr-mode-ui="enabled: false"
+           device-orientation-permission-ui="enabled: false"
+           embedded>
+    <a-camera id="cam" position="0 0 0" fov="45" near="10" far="100000" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="anchor" mindar-image-target="targetIndex: 0">
+      <a-entity id="rig" visible="false" scale="0.0001 0.0001 0.0001">
+        <a-entity id="mover" position="0 -0.3 0">
+          <a-image id="shadowImg" src="./assets/shadow.png" width="0.74" height="0.74" position="0 0 0.004" material="transparent: true; depthWrite: false"></a-image>
+          <a-entity id="dio" position="0 0 0.004" rotation="90 0 0">
+            <a-entity id="spin">
+              <a-gltf-model id="mdl"></a-gltf-model>
+            </a-entity>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <!-- Поверхня жестів -->
+  <div id="touch" aria-label="Інтерактивна 3D-сцена Карпатського маршруту"></div>
+
+  <!-- DOM-піни точок інтересу (виключно translate3d + opacity) -->
+  <div id="hs" role="group" aria-label="Точки інтересу на діорамі"></div>
+
+  <!-- Скан-рамка у пропорції обкладинки A5 (1 : 1.4185) -->
+  <div id="scan" class="hide" aria-hidden="true">
+    <div id="frame">
+      <i></i><i></i><i></i><i></i>
+      <b id="scanLaser"></b>
+    </div>
+    <p id="scanTxt">Тримайте обкладинку на відстані 30–50 см</p>
+    <div id="scanAssist" class="scan-assist hide">
+      <span>Уникайте відблисків або відкрийте мапу без обкладинки</span>
+      <button type="button" class="btn-assist" id="btnScan360">Відкрити Огляд 360°</button>
+    </div>
+  </div>
+
+  <!-- Верхній HUD: зрозумілий індикатор стану + швидкі кнопки Звук, Фото та велика кнопка Меню -->
+  <header id="topBar" class="hud-top">
+    <div class="status-chip" id="state" role="status" aria-live="polite" aria-atomic="true">
+      <span class="dot" aria-hidden="true"></span>
+      <span id="stateTxt">Готово до запуску</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="bQuickSnd" aria-pressed="false" aria-label="Увімкнути або вимкнути звук лісу" title="Звук лісу">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/>
+          <path id="qsndOn" d="M15.5 9a4 4 0 0 1 0 6M18.2 6.5a7.5 7.5 0 0 1 0 11" style="opacity:0"/>
+          <path id="qsndOff" d="M16 9.5l5 5M21 9.5l-5 5"/>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn" id="bShot" aria-label="Зробити знімок сцени" title="Зберегти знімок">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.6-2.4h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.3"/></svg>
+      </button>
+      <button type="button" class="menu-trigger-btn" id="bMenu" aria-label="Відкрити бокове меню керування" aria-haspopup="dialog" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        <span>Меню</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Сегментований перемикач жестів (лише в активному AR-режимі) -->
+  <div id="arModeWrap" class="ar-mode-wrap hide" role="group" aria-label="Дія одного пальця в AR">
+    <button type="button" class="seg-btn on" id="segMove" aria-pressed="true">Рухати</button>
+    <button type="button" class="seg-btn" id="segRot" aria-pressed="false">Крутити</button>
+  </div>
+
+  <!-- Короткі сповіщення та одноразова підказка жестів -->
+  <div class="toast-wrap hide" id="toast" role="status" aria-live="polite">
+    <div class="toast-pill" id="toastTxt"></div>
+  </div>
+  <div class="coach-wrap hide" id="coach" aria-live="polite">
+    <div class="coach-pill" id="coachTxt"></div>
+  </div>
+
+  <!-- Спливаючий перемикач погоди/атмосфери над доком -->
+  <div id="atmPop" class="atm-pop hide" role="toolbar" aria-label="Вибір погоди та освітлення">
+    <button type="button" class="atm-pill on" data-atm="0" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+      <span>День</span>
+    </button>
+    <button type="button" class="atm-pill" data-atm="1" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V4M4.9 11.9l1.4 1.4M19.1 11.9l-1.4 1.4M2 18h20"/></svg>
+      <span>Захід</span>
+    </button>
+    <button type="button" class="atm-pill" data-atm="2" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+      <span>Ніч</span>
+    </button>
+    <button type="button" class="atm-pill" data-atm="3" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 6l14.2 12M19.1 6L4.9 18"/></svg>
+      <span>Сніг</span>
+    </button>
+  </div>
+
+  <!-- Картка точки інтересу (POI) -->
+  <section id="card" class="poi-card hide" aria-label="Опис точки маршруту">
+    <div class="poi-card-in">
+      <div class="poi-head">
+        <span id="cardNum" class="poi-badge">1</span>
+        <div class="poi-titles">
+          <b id="cardTitle">Старт</b>
+          <span id="cardMeta" class="poi-meta">0 км · 880 м</span>
+        </div>
+        <button type="button" class="card-close" id="cardX" aria-label="Закрити картку точки">✕</button>
+      </div>
+      <p id="cardTxt"></p>
+      <div class="poi-nav">
+        <button type="button" class="nav-btn" id="cardPrev" aria-label="Попередня точка">‹ Попередня</button>
+        <div id="cardDots" class="poi-dots" aria-hidden="true"></div>
+        <button type="button" class="nav-btn" id="cardNext" aria-label="Наступна точка">Далі ›</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Висувна нижня картка «Деталі маршруту» з SVG-профілем висоти -->
+  <section id="routeSheet" class="route-sheet hide" role="dialog" aria-label="Деталі маршруту та профіль висоти">
+    <div class="sheet-in">
+      <div class="sheet-head">
+        <div class="sheet-title-wrap">
+          <span class="eyebrow">МАРШРУТ № 1 · ЧОРНОГОРА</span>
+          <h2>Карпатський кільцевий</h2>
+        </div>
+        <div class="sheet-head-btns">
+          <button type="button" class="btn-hike-toggle" id="btnSheetHike" aria-pressed="false">Пройти маршрут</button>
+          <button type="button" class="card-close" id="btnSheetClose" aria-label="Закрити деталі маршруту">✕</button>
+        </div>
+      </div>
+      <div class="route-metrics">
+        <div class="metric"><b>12 км</b><span>Довжина</span></div>
+        <div class="metric"><b>5 год</b><span>Тривалість</span></div>
+        <div class="metric"><b>+640 м</b><span>Набір висоти</span></div>
+      </div>
+      <!-- Стрілочки покрокового руху по маршруту -->
+      <div class="route-step-bar" role="group" aria-label="Покроковий рух по маршруту">
+        <button type="button" class="route-arr-btn" id="btnRoutePrev" aria-label="Попередня ділянка маршруту">‹ Назад</button>
+        <div class="route-step-lbl" id="routeStepLbl">Старт · 0 км</div>
+        <button type="button" class="route-arr-btn" id="btnRouteNext" aria-label="Наступна ділянка маршруту">Вперед ›</button>
+      </div>
+      <div id="profileHost" class="profile-host"></div>
+    </div>
+  </section>
+
+  <!-- ПОВНОЦІННЕ ЗРУЧНЕ БОКОВЕ МЕНЮ (Side Drawer праворуч, GPU translate3d + opacity) -->
+  <div id="drawerScrim" class="drawer-scrim hide" aria-hidden="true"></div>
+  <aside id="settingsSheet" class="side-drawer hide" role="dialog" aria-modal="true" aria-label="Бокове меню керування та налаштувань">
+    <div class="drawer-head">
+      <div class="drawer-title-wrap">
+        <span class="eyebrow">КЕРУВАННЯ СЦЕНОЮ</span>
+        <h2>Меню путівника</h2>
+      </div>
+      <button type="button" class="drawer-close-btn" id="btnSetClose" aria-label="Закрити бокове меню">
+        <span>Закрити</span>
+        <span aria-hidden="true">✕</span>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 1. Режим перегляду -->
+      <section class="drawer-section" aria-label="Режим перегляду">
+        <h3 class="sec-title">Режим перегляду</h3>
+        <div class="mode-cards">
+          <button type="button" class="mode-card" id="mCardAR">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/></svg>
+            <b>AR-камера</b>
+            <span>Над обкладинкою</span>
+          </button>
+          <button type="button" class="mode-card" id="mCard360">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+            <b>Огляд 360°</b>
+            <span>Без маркера</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 2. Атмосфера та погода (велика наочна сітка 2x2) -->
+      <section class="drawer-section" aria-label="Атмосфера та погода">
+        <h3 class="sec-title">Погода в горах</h3>
+        <div class="drawer-atm-grid" role="group" aria-label="Вибір атмосфери">
+          <button type="button" class="atm-card on" data-atm="0" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+            <div><b>День</b><span>Ясна видимість</span></div>
+          </button>
+          <button type="button" class="atm-card" data-atm="1" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 18a5 5 0 0 0-10 0"/><path d="M12 9V4M4.9 11.9l1.4 1.4M19.1 11.9l-1.4 1.4M2 18h20"/></svg>
+            <div><b>Захід</b><span>Тепле сонце</span></div>
+          </button>
+          <button type="button" class="atm-card" data-atm="2" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></svg>
+            <div><b>Ніч</b><span>Зорі й ліхтар</span></div>
+          </button>
+          <button type="button" class="atm-card" data-atm="3" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20M4.9 6l14.2 12M19.1 6L4.9 18"/></svg>
+            <div><b>Сніг</b><span>Зимовий хребет</span></div>
+          </button>
+        </div>
+      </section>
+
+      <!-- 3. Зручні перемикачі параметрів сцени -->
+      <section class="drawer-section" aria-label="Налаштування огляду та звуку">
+        <h3 class="sec-title">Комфорт і звук</h3>
+
+        <button type="button" class="toggle-card" id="bSnd" aria-pressed="false">
+          <div class="tc-text">
+            <b>Звук живої природи</b>
+            <span>Шум вітру в смереках і цвіркуни вночі</span>
+          </div>
+          <span class="tc-pill"><i class="tc-knob"></i><em id="bSndTxt">Вимк</em></span>
+        </button>
+
+        <button type="button" class="toggle-card on" id="bLabels" aria-pressed="true">
+          <div class="tc-text">
+            <b>Назви точок на горі</b>
+            <span>Показувати підписи біля номерів 1–5</span>
+          </div>
+          <span class="tc-pill"><i class="tc-knob"></i><em id="bLabelsTxt">Увімк</em></span>
+        </button>
+
+        <button type="button" class="toggle-card on" id="bAuto" aria-pressed="true">
+          <div class="tc-text">
+            <b>Автообертання моделі</b>
+            <span>Плавний оберт, коли ви не торкаєтесь екрана</span>
+          </div>
+          <span class="tc-pill"><i class="tc-knob"></i><em id="bAutoTxt">Увімк</em></span>
+        </button>
+
+        <button type="button" class="toggle-card" id="bReduceMotion" aria-pressed="false">
+          <div class="tc-text">
+            <b>Зменшити анімації</b>
+            <span>Вимкнути інерцію, частинки й погойдування</span>
+          </div>
+          <span class="tc-pill"><i class="tc-knob"></i><em id="bMotionTxt">Вимк</em></span>
+        </button>
+      </section>
+
+      <!-- 4. Продуктивність графіки -->
+      <section class="drawer-section" aria-label="Якість графіки">
+        <div class="sec-head-row">
+          <h3 class="sec-title">Якість графіки</h3>
+          <span id="qualActiveBadge" class="qual-badge">Авто</span>
+        </div>
+        <div class="qual-seg" role="group" aria-label="Рівень якості графіки">
+          <button type="button" class="q-btn on" data-q="auto" aria-pressed="true">Авто</button>
+          <button type="button" class="q-btn" data-q="high" aria-pressed="false">Висока</button>
+          <button type="button" class="q-btn" data-q="balanced" aria-pressed="false">Баланс</button>
+          <button type="button" class="q-btn" data-q="lite" aria-pressed="false">Еко</button>
+        </div>
+      </section>
+
+      <!-- 5. Наочна шпаргалка керування та маркер -->
+      <section class="drawer-section" aria-label="Підказки керування">
+        <h3 class="sec-title">Як керувати 3D-мапою</h3>
+        <ul class="gesture-guide">
+          <li><span class="gg-ic">1×</span><div><b>Один палець / миша</b><span>Обертання 360° (в AR — переміщення по книзі)</span></div></li>
+          <li><span class="gg-ic">2×</span><div><b>Два пальці / коліщатко</b><span>Наближення, віддалення та поворот</span></div></li>
+          <li><span class="gg-ic">↺</span><div><b>Подвійний дотик</b><span>Швидке повернення у початковий ракурс</span></div></li>
+        </ul>
+        <a class="marker-link-btn" href="./marker.html">
+          <span>Відкрити обкладинку-маркер та QR-код →</span>
+        </a>
+      </section>
+    </div>
+  </aside>
+
+  <!-- Нижній ергономічний док (5 зрозумілих дій, кожна >= 44x44 px) -->
+  <nav id="dock" class="hud-dock" aria-label="Основні дії сцени">
+    <div id="tools" class="dock-tools">
+      <button type="button" class="tb" id="bHike" disabled aria-pressed="false" aria-label="Відкрити маршрут і профіль висоти">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19c4-1 3-7 7-7s3 5 7 4"/><circle cx="19" cy="6" r="2.2"/><path d="M19 8.2V12"/></svg>
+        <span>Маршрут</span>
+      </button>
+      <button type="button" class="tb tb-mode" id="bInsp" disabled aria-pressed="false" aria-label="Перемкнути між AR-камерою та Оглядом 360°">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg>
+        <span id="bInspTxt">Огляд 360°</span>
+      </button>
+      <button type="button" class="tb" id="bAtm" aria-haspopup="true" aria-expanded="false" aria-label="Обрати погоду та освітлення">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>
+        <span id="atmTxt">День ▾</span>
+      </button>
+      <button type="button" class="tb" id="bTour" disabled aria-pressed="false" aria-label="Автоматична екскурсія по 5 точках">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+        <span id="tourTxt">Екскурсія</span>
+      </button>
+      <button type="button" class="tb tb-muted" id="bReset" aria-label="Скинути положення моделі">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M4 4v4h4"/></svg>
+        <span>Скинути</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Діагностика (?debug=1) -->
+  <pre id="dbg" aria-hidden="true"></pre>
+
+  <script src="./js/gestures.js"></script>
+  <script src="./js/fx.js"></script>
+  <script src="./js/audio.js"></script>
+  <script src="./js/profile.js"></script>
+  <script src="./js/app.js"></script>
+  <script>
+    if ("serviceWorker" in navigator && window.isSecureContext && !/[?&]nosw/.test(location.search)) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    }
+  </script>
+</body>
+</html>
